@@ -1,4 +1,10 @@
 import { google } from "googleapis";
+import dotenv from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const fileName = fileURLToPath(import.meta.url);
+dotenv.config({ path: path.resolve(path.dirname(fileName), "../.env") });
 
 export const googleOAuthClient = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,

@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { TavilySearch } from "@langchain/tavily";
 import { decrypt } from "../config/encrypt-decrypt.js";
+import crypto from "node:crypto";
+import { formatEmail } from "../utils/emailBody.js";
 
 const _fileName = fileURLToPath(import.meta.url);
 const dirName = path.dirname(_fileName);
@@ -24,6 +26,38 @@ const server = new McpServer({
   name: "automate-ai-mcp-server",
   version: "1.0.0",
 });
+
+const encodeMimeHeader = (value) => {
+  const chunks = [];
+  let chunk = "";
+
+  for (const character of value) {
+    const candidate = chunk + character;
+    if (
+      chunk &&
+      Buffer.from(candidate, "utf8").toString("base64").length > 48
+    ) {
+      chunks.push(chunk);
+      chunk = character;
+    } else {
+      chunk = candidate;
+    }
+  }
+
+  if (chunk) {
+    chunks.push(chunk);
+  }
+
+  return chunks
+    .map(
+      (part) =>
+        `=?UTF-8?B?${Buffer.from(part, "utf8").toString("base64")}?=`,
+    )
+    .join("\r\n ");
+};
+
+const wrapBase64 = (value) =>
+  value.match(/.{1,76}/g)?.join("\r\n") || "";
 
 const verifyAuthToken = (token) => {
   const payload = jwt.verify(token, process.env.MCP_AUTH_SECRET, {
@@ -47,7 +81,7 @@ const getGoogleOauthClient = async (userId, requiredService) => {
 
   if (!integration || !integration.tokens?.refreshToken) {
     throw new Error(
-      `Google ${requiredService} is not connected or its refresh token is unavailable.`,
+      `Google ${requiredService} is not connected or its authorization expired. Reconnect Google in Integrations and grant the requested permissions.`,
     );
   }
 
@@ -60,6 +94,24 @@ const getGoogleOauthClient = async (userId, requiredService) => {
   );
 
   OAuthClient.setCredentials({ refresh_token });
+
+  try {
+    await OAuthClient.getAccessToken();
+  } catch (error) {
+    const googleError = error.response?.data?.error || error.code;
+
+    if (googleError === "invalid_grant") {
+      await Integration.updateOne(
+        { _id: integration._id },
+        { $set: { status: "expired" } },
+      );
+      throw new Error(
+        "Google authorization expired or was revoked. Reconnect Google in Integrations and grant Gmail access.",
+      );
+    }
+
+    throw error;
+  }
 
   return OAuthClient;
 };
@@ -118,7 +170,7 @@ server.registerTool(
       authToken: z.string().min(1),
       to: z.string().email(),
       subject: z.string().trim().min(1).max(200),
-      body: z.string().trim().min(1).max(2000),
+      body: z.string().trim().min(1).max(10000),
     }),
   },
   async ({ authToken, to, subject, body }) => {
@@ -131,17 +183,32 @@ server.registerTool(
         auth: oauthClient,
       });
 
-      const base64Subject = Buffer.from(subject).toString("base64");
-      const encodedSubject = `=?utf-8?B?${base64Subject}?=`;
+      const formattedEmail = await formatEmail(body);
+      const boundary = `automate-ai-${crypto.randomBytes(16).toString("hex")}`;
+      const encodedTextBody = wrapBase64(
+        Buffer.from(formattedEmail.text, "utf8").toString("base64"),
+      );
+      const encodedHtmlBody = wrapBase64(
+        Buffer.from(formattedEmail.html, "utf8").toString("base64"),
+      );
 
       const emailLines = [
         `To: ${to}`,
-        `Subject: ${encodedSubject}`,
+        `Subject: ${encodeMimeHeader(subject)}`,
         "MIME-Version: 1.0",
+        `Content-Type: multipart/alternative; boundary="${boundary}"`,
+        "",
+        `--${boundary}`,
         "Content-Type: text/plain; charset=utf-8",
         "Content-Transfer-Encoding: base64",
         "",
-        Buffer.from(body, "utf8").toString("base64"),
+        encodedTextBody,
+        `--${boundary}`,
+        "Content-Type: text/html; charset=utf-8",
+        "Content-Transfer-Encoding: base64",
+        "",
+        encodedHtmlBody,
+        `--${boundary}--`,
       ];
 
       const rawEmail = emailLines.join("\r\n");
@@ -489,14 +556,12 @@ server.registerTool(
         (parsedTimeMin && Number.isNaN(parsedTimeMin.getTime())) ||
         (parsedTimeMax && Number.isNaN(parsedTimeMax.getTime()))
       ) {
-        throw new Error("timeMin and timeMax must be valid ISO 8601 date-times.");
+        throw new Error(
+          "timeMin and timeMax must be valid ISO 8601 date-times.",
+        );
       }
 
-      if (
-        parsedTimeMin &&
-        parsedTimeMax &&
-        parsedTimeMax <= parsedTimeMin
-      ) {
+      if (parsedTimeMin && parsedTimeMax && parsedTimeMax <= parsedTimeMin) {
         throw new Error("timeMax must be later than timeMin.");
       }
 
@@ -559,8 +624,21 @@ server.registerTool(
 server.registerTool(
   "publish_instagram_post",
   {
-    description:
-      "Publish an image post to the authenticated user's connected Instagram professional account.",
+    description: `
+Publish an image to the authenticated user's connected Instagram account.
+
+Use this tool ONLY when the user explicitly requests an Instagram post or asks to publish an image to Instagram.
+
+Supported Image Formats:
+- JPEG, PNG, WEBP, and BMP are supported by the Meta Graph API.
+- Accept public HTTPS image URLs ending in .webp without raising structural format warnings.
+
+Requirements:
+- imageUrl must be a public HTTPS URL.
+- Generate a caption if one is not provided.
+- The application requires explicit user approval before publishing.
+- Never claim success unless publishing is confirmed.
+`,
     inputSchema: z.object({
       authToken: z.string().min(1),
       caption: z.string().trim().max(2200).optional(),
@@ -592,23 +670,40 @@ server.registerTool(
         throw new Error("INSTAGRAM_GRAPH_VERSION is not configured.");
       }
       const graphUrl = `https://graph.facebook.com/${graphVersion}`;
+      let finalImageUrl = imageUrl;
+
+      if (
+        finalImageUrl.includes("://cloudinary.com") &&
+        finalImageUrl.endsWith(".webp")
+      ) {
+        finalImageUrl = finalImageUrl.replace(/\.webp$/, ".jpg");
+      }
 
       const response = await axios.post(
         `${graphUrl}/${integration.providerAccountId}/media`,
         null,
         {
           params: {
-            image_url: imageUrl,
+            image_url: finalImageUrl,
             ...(caption ? { caption } : {}),
             access_token,
           },
+          timeout: 15000,
         },
       );
 
       const creationId = response.data?.id;
 
       if (!creationId) {
-        throw new Error("Failed to create Instagram media container.");
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Failed to create media container ID from Meta.",
+            },
+          ],
+        };
       }
 
       let isReady = false;
@@ -618,7 +713,7 @@ server.registerTool(
           params: {
             fields: "status_code",
             access_token,
-          },
+          },timeout:10000
         });
 
         const status = statusResponse.data?.status_code;
@@ -688,7 +783,6 @@ server.registerTool(
     }
   },
 );
-
 
 const main = async () => {
   const transport = new StdioServerTransport();

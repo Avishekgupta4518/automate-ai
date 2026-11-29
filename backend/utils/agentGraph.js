@@ -1,6 +1,7 @@
 import { ChatGroq } from "@langchain/groq";
 import {
   Annotation,
+  Command,
   interrupt,
   messagesStateReducer,
   StateGraph,
@@ -9,11 +10,16 @@ import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
 import dotenv from "dotenv";
-import { SystemMessage } from "@langchain/core/messages";
+import {
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+} from "@langchain/core/messages";
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import { getMcpTools } from "../mcp/langgraph-mcp.js";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { HumanMessage } from "@langchain/core/messages";
+import { formatEmail } from "./emailBody.js";
+import { invokeWithRateLimitRetry } from "./rateLimitRetry.js";
 import jwt from "jsonwebtoken";
 import z from "zod";
 import path from "node:path";
@@ -175,7 +181,22 @@ export const createAgentGraph = async (agent, userId) => {
         description: `
 Send an email using the authenticated user's connected Gmail account.
 
-Infer a suitable email subject and body from the user's request.
+Write a polished, ready-to-send email that preserves the user's intent and the
+relevant facts from the conversation. Use a clear subject, an appropriate
+greeting, short paragraphs, and a courteous sign-off when suitable.
+If the recipient's name is unknown, use a neutral greeting instead of guessing.
+
+When the user asks to email something discussed earlier, explain the relevant
+topic clearly using its key points and conclusion instead of referring vaguely
+to "the above". Unless the user requests detail, summarize the key points rather
+than copying a full assistant response into the email.
+Never invent names, dates, promises, or other details that were not provided.
+Write the body as plain text with blank lines between paragraphs. Do not use
+Markdown headings, bold markers, or code fences. Do not add a preface such as
+"Here is the email". Never leave bracketed placeholders like "[Your Name]";
+omit the signature if the sender's name is unknown. Do not copy assistant
+meta-commentary such as "Feel free to ask me" unless it is intended for the
+email recipient.
 
 If the user says "send an email and say hello":
 - Subject: Hello
@@ -188,9 +209,21 @@ Never ask for authentication tokens, API keys, passwords, or user IDs.
 The application will request explicit approval before sending the email.
 `,
         schema: z.object({
-          to: z.string().email().describe("receipient email address"),
-          subject: z.string().trim().min(1).max(200).describe("email subject"),
-          body: z.string().trim().min(1).max(2000).describe("email body"),
+  to: z.string().email().describe("Recipient email address"),
+  subject: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe("A concise, specific email subject"),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(10000)
+    .describe(
+      "A polished, concise email body using relevant conversation context, plain text, and blank lines between paragraphs. Do not include Markdown, a preface, meta-commentary, or placeholders.",
+    ),
         }),
         func: async ({ to, subject, body }) => {
           try {
@@ -205,8 +238,8 @@ The application will request explicit approval before sending the email.
             console.log(result);
             return result;
           } catch (error) {
-            console.log(error);
-            return error.message || "Email sending failed";
+            console.error("Email sending tool failed:", error);
+            throw error;
           }
         },
       }),
@@ -498,8 +531,6 @@ Requirements:
     );
   }
 
-  
-
   const llmWithTools = llm.bindTools(finalTools);
 
   const currentDateTime = new Intl.DateTimeFormat("en-NP", {
@@ -531,12 +562,23 @@ IMPORTANT ACTION RULES:
 5. Never claim an action succeeded without tool confirmation.
 6. Do not invoke tools unnecessarily when a direct answer is sufficient.
 
+RESPONSE FORMATTING:
+1. Use Markdown headings and short sections when they improve readability.
+2. Use bullets for grouped information and numbered steps for procedures.
+3. Keep simple answers natural and concise; avoid unnecessary formatting.
+4. Use code blocks for code and preserve useful line breaks.
+
 EMAIL SENDING RULES:
 1. Call send_email when the required details are available.
 2. Ask for the recipient only when it is missing and cannot be inferred.
 3. Never ask for passwords, tokens, API keys, or user IDs.
 4. The application requests approval before sending.
 5. Never claim an email was sent without tool confirmation.
+6. Write emails in a polished, natural tone suited to the recipient and user request.
+7. When emailing a topic discussed earlier, include its relevant facts and context clearly.
+8. Use a specific subject, greeting, short paragraphs, and a polite sign-off when appropriate.
+9. Summarize discussed topics unless the user asks for a detailed email.
+10. Keep the body plain text; do not include Markdown syntax, placeholders, assistant meta-commentary, or invented details.
 
 CALENDAR RULES:
 1. Call create_calendar_event when sufficient details are available.
@@ -617,10 +659,12 @@ GENERAL TOOL RULES:
     const recentMessages = state.messages
       .slice(-4)
       .map((message) => limitMessageContext(message));
-    const response = await llmWithTools.invoke([
-      new SystemMessage(systemPrompt),
-      ...recentMessages,
-    ]);
+    const response = await invokeWithRateLimitRetry(() =>
+      llmWithTools.invoke([
+        new SystemMessage(systemPrompt),
+        ...recentMessages,
+      ]),
+    );
 
     return {
       messages: [response],
@@ -630,38 +674,202 @@ GENERAL TOOL RULES:
   const toolNode = new ToolNode(finalTools);
 
   const actionApprovalNode = async (state) => {
-    const lastMessage = state.messages[state.messages.length - 1];
-    const toolCalls = lastMessage?.tool_calls || [];
-    const decision = interrupt({
-      type: "approval_required",
-      toolCalls: toolCalls.map((call) => ({
-        name: call.name,
-        args: call.args,
-      })),
-    });
-
-    const approved =
-      decision === true ||
-      (typeof decision === "object" && decision?.approved === true);
-
-    return { approved };
-  };
-
-  const routeAfterChat = (state) => {
     const messages = state.messages || [];
-    console.log("state messages", messages);
     const lastMessage = messages[messages.length - 1];
-    if (!lastMessage?.tool_calls?.length) {
-      return "__end__";
-    }
-    const requiresApproval = lastMessage?.tool_calls?.some((call) =>
-      approvalTools.has(call.name),
-    );
-    return requiresApproval ? "actionApprovalNode" : "tools";
-  };
+    const tool_calls = lastMessage?.tool_calls || [];
 
-  const routeAfterApproval = (state) => {
-    return state.approved ? "tools" : "chatNode";
+    if (tool_calls.length !== 1 || !approvalTools.has(tool_calls[0].name)) {
+      return {
+        messages: tool_calls.map(
+          (call) =>
+            new ToolMessage({
+              tool_call_id: call.id,
+              content: JSON.stringify({
+                success: false,
+                message:
+                  "Please request one approval-protected action at a time.",
+              }),
+            }),
+        ),
+      };
+    }
+
+    const actionCall = tool_calls[0];
+    const args = actionCall.args || {};
+
+    if (actionCall.name === "send_email") {
+      const { to, subject, body } = args;
+
+      if (
+        typeof to !== "string" ||
+        typeof subject !== "string" ||
+        typeof body !== "string" ||
+        !to.trim() ||
+        !subject.trim() ||
+        !body.trim()
+      ) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message: "Recipient, subject, and email body are required.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const formattedEmail = await formatEmail(body);
+      const decision = interrupt({
+        type: "email_approval",
+        tool_call_id: actionCall.id,
+        email: { to, subject, body: formattedEmail.text },
+        message: "Review the email and approve or reject sending it.",
+      });
+
+      if (decision?.approved !== true) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                approved: false,
+                message: "Email sending was rejected by the user.",
+              }),
+            }),
+          ],
+        };
+      }
+      return {};
+    }
+
+    if (actionCall.name === "create_calendar_event") {
+      const { summary, description, startDateTime, endDateTime, timeZone } =
+        args;
+
+      if (
+        typeof summary !== "string" ||
+        typeof startDateTime !== "string" ||
+        typeof endDateTime !== "string" ||
+        !summary.trim() ||
+        !startDateTime.trim() ||
+        !endDateTime.trim()
+      ) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message:
+                  "Event title, start date/time, and end date/time are required.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const start = new Date(startDateTime);
+      const end = new Date(endDateTime);
+
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message: "Please provide valid event dates and times.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const decision = interrupt({
+        type: "calendar_event_approval",
+        tool_call_id: actionCall.id,
+        event: {
+          summary,
+          description: description || "",
+          startDateTime,
+          endDateTime,
+          timeZone: timeZone || "Asia/Kathmandu",
+        },
+        message:
+          "Review the calendar event details and approve or reject creation.",
+      });
+
+      if (decision?.approved !== true) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                approved: false,
+                message: "Calendar event creation was rejected by the user.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      return {};
+    }
+
+    if (actionCall.name === "publish_instagram_post") {
+      const { imageUrl, caption } = args;
+
+      if (typeof imageUrl !== "string" ||
+        !caption || 
+         typeof caption !== "string" ||
+         !imageUrl || 
+         !imageUrl.startsWith("https://")) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                message: "A valid public HTTPS image URL is required.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      const decision = interrupt({
+        type: "instagram_post_approval",
+        tool_call_id: actionCall.id,
+        post: {
+          imageUrl,
+          caption: caption || "",
+        },
+        message:
+          "Review the Instagram post and approve or reject publishing it.",
+      });
+
+      if (decision?.approved !== true) {
+        return {
+          messages: [
+            new ToolMessage({
+              tool_call_id: actionCall.id,
+              content: JSON.stringify({
+                success: false,
+                approved: false,
+                message: "Instagram post publishing was rejected by the user.",
+              }),
+            }),
+          ],
+        };
+      }
+
+      return {};
+    }
   };
 
   const AgentState = Annotation.Root({
@@ -675,6 +883,28 @@ GENERAL TOOL RULES:
     }),
   });
 
+  const routeAfterChat = (state) => {
+    const messages = state.messages || [];
+    const lastMessage = messages[messages.length - 1];
+    if (!lastMessage?.tool_calls?.length) {
+      return "__end__";
+    }
+    const requiresApproval = lastMessage?.tool_calls?.some((call) =>
+      approvalTools.has(call.name),
+    );
+    return requiresApproval ? "actionApprovalNode" : "tools";
+  };
+
+  const routeAfterApproval = (state) => {
+    const messages = state.messages || [];
+    const lastMessage = messages[messages.length - 1];
+
+    if (lastMessage instanceof ToolMessage) {
+      return "chatNode";
+    }
+    return "tools";
+  };
+
   const workflow = new StateGraph(AgentState)
     .addNode("chatNode", chatNode)
     .addNode("tools", toolNode)
@@ -685,6 +915,49 @@ GENERAL TOOL RULES:
     .addConditionalEdges("actionApprovalNode", routeAfterApproval);
 
   const chatAgentGraph = workflow.compile({ checkpointer });
-
   return chatAgentGraph;
+};
+
+export const resumeAgentGraph = async ({
+  agent,
+  threadId,
+  userId,
+  approved,
+}) => {
+  if (!threadId) {
+    throw new Error("threadId is required.");
+  }
+
+  if (!userId) {
+    throw new Error("Authenticated userId is required.");
+  }
+
+  if (typeof approved !== "boolean") {
+    throw new Error("approved must be true or false.");
+  }
+
+  const graph = await createAgentGraph(agent, userId);
+
+  const result = await graph.invoke(
+    new Command({
+      resume: { approved },
+    }),
+    {
+      configurable: {
+        thread_id: threadId,
+      },
+      recursionLimit: 15,
+    },
+  );
+
+  const lastMessage = result.messages[result.messages.length - 1];
+
+  return {
+    aiResponse: lastMessage?.content || "",
+    interrupted: Boolean(result.__interrupt__?.length),
+    interrupts: (result.__interrupt__ || []).map((item) => ({
+      id: item.id,
+      value: item.value,
+    })),
+  };
 };

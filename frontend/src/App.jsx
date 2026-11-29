@@ -10,6 +10,7 @@ import Integration from "./pages/Integration";
 import CreateAgent from "./pages/CreateAgent";
 import { setAgents, setAgentsLoading } from "./redux/agentSlice";
 import { getAllAgents } from "./features/agent";
+import Pricing from "./pages/Pricing";
 
 function App() {
   const dispatch = useDispatch();
@@ -62,6 +63,10 @@ function App() {
           <Route
             path="/integration"
             element={userData ? <Integration /> : <Navigate to={"/login"} />}
+          />
+           <Route
+            path="/pricing"
+            element={userData ? <Pricing /> : <Navigate to={"/login"} />}
           />
           <Route
             path="/agents/new"

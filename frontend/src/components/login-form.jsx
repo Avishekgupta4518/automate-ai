@@ -31,7 +31,7 @@ export function LoginForm({ className, ...props }) {
       const token = await result.user.getIdToken();
       const data = await login(token);
       console.log(data);
-      dispatch(setUserData(data));
+      dispatch(setUserData(data.user));
     } catch (error) {
       console.log(error);
     }

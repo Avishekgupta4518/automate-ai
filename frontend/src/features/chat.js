@@ -20,13 +20,24 @@ export const agentChat = async (message, agent) => {
       message,
       agent,
     });
+    console.log(data);
 
     return data;
   } catch (error) {
-    console.log("Backend Error:", error.response?.data);
-    console.log("Backend Status:", error.response?.status);
-    console.log("Backend Response:", error.response?.data);
     console.log("Error Message:", error.message);
+    throw error;
+  }
+};
+
+export const agentResume = async ({approved, agent}) => {
+  try {
+    const { data } = await api.post("/api/chat/agent/resume", {
+      approved,
+      agent,
+    });
+    return data;
+  } catch (error) {
+    console.log("Chat Error:", error.response?.data || error.message);
     throw error;
   }
 };

@@ -27,10 +27,13 @@
     "firebase": "^13.2.0",
     "firebase-admin": "^14.5.0",
     "googleapis": "^190.0.0",
+    "html-to-text": "^10.0.1",
     "jsonwebtoken": "^9.0.3",
+    "marked": "^18.3.0",
     "mongodb": "^7.9.0",
     "mongoose": "^9.11.4",
     "nodemon": "^3.1.14",
+    "sanitize-html": "^2.18.2",
     "zod": "^4.6.7"
   }
 }
