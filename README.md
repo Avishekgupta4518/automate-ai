@@ -12,7 +12,7 @@
 
 ## Overview
 
-**AutoMate AI** is a full-stack AI assistant that brings chat, custom agents, web search, image analysis, Gmail, Google Calendar, and Instagram into one workspace.
+**AutoMate AI** is a full-stack AI assistant that brings chat, custom agents, web search, image analysis, Gmail, Google Calendar, and Instagram into single workspace.
 
 Agents use their instructions and selected tools to complete tasks. Sensitive actions can pause for user approval before execution.
 
