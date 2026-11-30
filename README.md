@@ -1,10 +1,10 @@
 # AutoMate AI
 
-<p align="center">
+<p >
   <strong>Your AI-powered workspace for intelligent task automation.</strong>
 </p>
 
-<p align="center">
+<p >
   Create specialized AI agents, connect your everyday apps, and turn
   natural-language requests into useful workflows.
 </p>
