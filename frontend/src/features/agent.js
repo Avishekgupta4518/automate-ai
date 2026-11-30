@@ -22,7 +22,7 @@ export const getAllAgents = async () => {
   }
 };
 
-export const getAgentById = async () => {
+export const getAgentById = async (id) => {
   try {
     const { data } = await api.get(`/api/agent/${id}`);
     return data;

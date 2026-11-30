@@ -114,6 +114,18 @@ export const createAgentGraph = async (agent, userId) => {
   const mcpTools = await getMcpTools();
   console.log("mcpTools", mcpTools);
 
+  const enabledTools = Array.isArray(agent.tools) ? new Set(agent.tools) : null;
+  const legacyToolAliases = {
+    web_search: ["web.search"],
+    send_email: ["gmail.send"],
+    list_emails: ["gmail.read"],
+    read_email: ["gmail.read"],
+  };
+  const isToolEnabled = (tool) =>
+    enabledTools === null ||
+    enabledTools.has(tool) ||
+    legacyToolAliases[tool]?.some((alias) => enabledTools.has(alias));
+
   const webSearchMCPTool = findTool(mcpTools, [
     "web_search",
     "automate_web_search",
@@ -130,7 +142,9 @@ export const createAgentGraph = async (agent, userId) => {
   ]);
 
   const listEmailsMCPTool = findTool(mcpTools, [
+    "list_emails",
     "list_email",
+    "automate_list_emails",
     "automate_list_email",
   ]);
 
@@ -149,9 +163,14 @@ export const createAgentGraph = async (agent, userId) => {
     "automate_publish_instagram_post",
   ]);
 
+  const analyzeImageMCPTool = findTool(mcpTools, [
+    "analyze_image",
+    "automate_analyze_image",
+  ]);
+
   const finalTools = [];
 
-  if (webSearchMCPTool) {
+  if (webSearchMCPTool && isToolEnabled("web_search")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "web_search",
@@ -174,7 +193,46 @@ export const createAgentGraph = async (agent, userId) => {
     );
   }
 
-  if (sendEmailMCPTool) {
+  if (analyzeImageMCPTool && isToolEnabled("analyze_image")) {
+    finalTools.push(
+      new DynamicStructuredTool({
+        name: "analyze_image",
+        description:
+          "Analyze an image using this tool. Use this tool when the user asks to explain, describe, inspect, or understand an image. Pass the publicly accessible image URL and the user's question. Return the actual analysis from the image, not guesses based on its URL.",
+        schema: z.object({
+          imageUrl: z
+            .string()
+            .url()
+            .refine((url) => url.startsWith("https://"), {
+              message: "Image URL must use HTTPS.",
+            })
+            .describe("The publicly accessible HTTPS image URL"),
+          prompt: z
+            .string()
+            .trim()
+            .max(2200)
+            .default("Describe this image clearly and accurately.")
+            .describe("The user's question or instruction about the image"),
+        }),
+        func: async ({ imageUrl, prompt }) => {
+          try {
+            const result = await analyzeImageMCPTool.invoke({
+              imageUrl,
+              prompt,
+            });
+
+            console.log(result);
+            return result;
+          } catch (error) {
+            console.error("MCP image analysis error:", error);
+            throw error;
+          }
+        },
+      }),
+    );
+  }
+
+  if (sendEmailMCPTool && isToolEnabled("send_email")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "send_email",
@@ -209,21 +267,24 @@ Never ask for authentication tokens, API keys, passwords, or user IDs.
 The application will request explicit approval before sending the email.
 `,
         schema: z.object({
-  to: z.string().email().describe("Recipient email address"),
-  subject: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .describe("A concise, specific email subject"),
-  body: z
-    .string()
-    .trim()
-    .min(1)
-    .max(10000)
-    .describe(
-      "A polished, concise email body using relevant conversation context, plain text, and blank lines between paragraphs. Do not include Markdown, a preface, meta-commentary, or placeholders.",
-    ),
+          to: z
+            .string()
+            .email()
+            .describe("Recipient email address. Use the exact field name 'to'."),
+          subject: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .describe("A concise, specific email subject"),
+          body: z
+            .string()
+            .trim()
+            .min(1)
+            .max(10000)
+            .describe(
+              "A polished, concise email body using relevant conversation context, plain text, and blank lines between paragraphs. Do not include Markdown, a preface, meta-commentary, or placeholders.",
+            ),
         }),
         func: async ({ to, subject, body }) => {
           try {
@@ -246,7 +307,7 @@ The application will request explicit approval before sending the email.
     );
   }
 
-  if (createCalendarEventMCPTool) {
+  if (createCalendarEventMCPTool && isToolEnabled("create_calendar_event")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "create_calendar_event",
@@ -315,7 +376,7 @@ The application requires explicit approval before creating an event.
     );
   }
 
-  if (listEmailsMCPTool) {
+  if (listEmailsMCPTool && isToolEnabled("list_emails")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "list_emails",
@@ -374,7 +435,7 @@ Rules:
     );
   }
 
-  if (listCalendarEventsMCPTool) {
+  if (listCalendarEventsMCPTool && isToolEnabled("list_calendar_events")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "list_calendar_events",
@@ -437,7 +498,7 @@ Rules:
     );
   }
 
-  if (readEmailMCPTool) {
+  if (readEmailMCPTool && isToolEnabled("read_email")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "read_email",
@@ -459,7 +520,7 @@ Rules:
     );
   }
 
-  if (publishInstagramMCPTool) {
+  if (publishInstagramMCPTool && isToolEnabled("publish_instagram_post")) {
     finalTools.push(
       new DynamicStructuredTool({
         name: "publish_instagram_post",
@@ -531,7 +592,9 @@ Requirements:
     );
   }
 
-  const llmWithTools = llm.bindTools(finalTools);
+  const llmWithTools = finalTools.length > 0 ? llm.bindTools(finalTools) : llm;
+  const availableToolNames =
+    finalTools.map((tool) => tool.name).join(", ") || "none";
 
   const currentDateTime = new Intl.DateTimeFormat("en-NP", {
     timeZone: "Asia/Kathmandu",
@@ -555,7 +618,7 @@ DEFAULT SETTINGS:
 - Never fabricate tool results.
 
 IMPORTANT ACTION RULES:
-1. When the user directly requests an action, call the relevant tool.
+1. When the user directly requests an action, call the relevant tool only if it is listed as available below.
 2. The application handles approval through an approval card when required.
 3. Do not ask for approval in your chat response when the application handles it.
 4. Never replace a required tool call with a natural-language promise.
@@ -569,7 +632,7 @@ RESPONSE FORMATTING:
 4. Use code blocks for code and preserve useful line breaks.
 
 EMAIL SENDING RULES:
-1. Call send_email when the required details are available.
+1. Call send_email only when it is listed as available below and the required details are available.
 2. Ask for the recipient only when it is missing and cannot be inferred.
 3. Never ask for passwords, tokens, API keys, or user IDs.
 4. The application requests approval before sending.
@@ -581,7 +644,7 @@ EMAIL SENDING RULES:
 10. Keep the body plain text; do not include Markdown syntax, placeholders, assistant meta-commentary, or invented details.
 
 CALENDAR RULES:
-1. Call create_calendar_event when sufficient details are available.
+1. Call create_calendar_event only when it is listed as available below and sufficient details are available.
 2. Do not ask "Would you like me to create it?"
 3. Resolve relative dates using the current date above.
 4. Default duration is 30 minutes.
@@ -647,6 +710,16 @@ GENERAL TOOL RULES:
 8. Be concise, accurate, and helpful.
 9. Clearly state when a tool fails or cannot complete an operation.
 10. Never fabricate tool execution, search findings, or action results.
+
+AVAILABLE TOOLS RULES:
+
+- Available tools for this request: ${availableToolNames}.
+- You can ONLY use the exact tools listed above.
+- Never attempt to use a tool that is not available.
+- If a user requests an action that requires an unavailable tool,
+  politely explain that this agent does not have that capability.
+- Never pretend to execute an unavailable tool.
+
 `;
 
   const approvalTools = new Set([
@@ -660,10 +733,7 @@ GENERAL TOOL RULES:
       .slice(-4)
       .map((message) => limitMessageContext(message));
     const response = await invokeWithRateLimitRetry(() =>
-      llmWithTools.invoke([
-        new SystemMessage(systemPrompt),
-        ...recentMessages,
-      ]),
+      llmWithTools.invoke([new SystemMessage(systemPrompt), ...recentMessages]),
     );
 
     return {
@@ -824,11 +894,13 @@ GENERAL TOOL RULES:
     if (actionCall.name === "publish_instagram_post") {
       const { imageUrl, caption } = args;
 
-      if (typeof imageUrl !== "string" ||
-        !caption || 
-         typeof caption !== "string" ||
-         !imageUrl || 
-         !imageUrl.startsWith("https://")) {
+      if (
+        typeof imageUrl !== "string" ||
+        !caption ||
+        typeof caption !== "string" ||
+        !imageUrl ||
+        !imageUrl.startsWith("https://")
+      ) {
         return {
           messages: [
             new ToolMessage({

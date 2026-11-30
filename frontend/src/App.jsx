@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
 import { me } from "./features/auth";
@@ -24,9 +24,9 @@ function App() {
       }
     };
     fetch();
-  }, []);
+  }, [dispatch]);
 
-  const fetchAgents = async () => {
+  const fetchAgents = useCallback(async () => {
     dispatch(setAgentsLoading(true));
     try {
       const data = await getAllAgents();
@@ -38,10 +38,10 @@ function App() {
     } finally {
       dispatch(setAgentsLoading(false));
     }
-  };
+  }, [dispatch]);
   useEffect(() => {
     fetchAgents();
-  }, []);
+  }, [fetchAgents]);
 
   const { userData } = useSelector((state) => state.user);
   return (

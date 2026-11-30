@@ -77,7 +77,6 @@ const plans = [
   },
 ];
 
-const cardBase = "border border-white/10 bg-white/3";
 
 const Pricing = () => {
   return (

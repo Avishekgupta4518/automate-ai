@@ -32,7 +32,7 @@ import { logout } from "@/features/auth";
 import { agentChat, agentResume, chat } from "@/features/chat";
 import { setUserData } from "@/redux/userSlice";
 import { setSelectedAgent } from "@/redux/agentSlice";
-import { FaInstagram, FaMoneyBill } from "react-icons/fa";
+import { FaInstagram } from "react-icons/fa";
 
 const hideScrollbar =
   "[-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -148,8 +148,7 @@ function Home() {
 
       const data = await response.json();
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error?.message || "Image upload failed.");
+        throw new Error(data.error?.message || "Image upload failed.");
       }
       const image = {
         secure_url: data.secure_url,

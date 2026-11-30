@@ -4,12 +4,23 @@ export const createAgent = async (req, res) => {
   try {
     const { name, knowledgeBase, instructions, tools } = req.body;
 
-    if (!name || !knowledgeBase || !instructions || !tools) {
+    if (
+      typeof name !== "string" ||
+      typeof knowledgeBase !== "string" ||
+      typeof instructions !== "string" ||
+      !Array.isArray(tools) ||
+      !name.trim() ||
+      !knowledgeBase.trim() ||
+      !instructions.trim()
+    ) {
       return res.status(400).json({
         message: "Send all details",
       });
     }
-    const existingAgentName = await Agent.findOne({ name });
+    const existingAgentName = await Agent.findOne({
+      name: name.trim(),
+      userId: req.user._id,
+    });
 
     if (existingAgentName) {
       return res.status(400).json({
@@ -19,10 +30,10 @@ export const createAgent = async (req, res) => {
     const userId = req.user._id;
 
     const agent = await Agent.create({
-      name,
-      knowledgeBase,
-      instructions,
-      tools,
+      name: name.trim(),
+      knowledgeBase: knowledgeBase.trim(),
+      instructions: instructions.trim(),
+      tools: [...new Set(tools)],
       userId,
     });
 
@@ -50,7 +61,11 @@ export const getAgentById = async (req, res) => {
     const userId = req.user?._id;
     const agentId = req.params.id;
 
-    const agent = await Agent.findById(agentId);
+    const agent = await Agent.findOne({ _id: agentId, userId });
+
+    if (!agent) {
+      return res.status(404).json({ message: "Agent not found" });
+    }
 
     return res.status(200).json(agent);
   } catch (error) {
@@ -62,9 +77,14 @@ export const getAgentById = async (req, res) => {
 
 export const deleteAgent = async (req, res) => {
   try {
+    const userId = req.user?._id;
     const agentId = req.params.id;
 
-    const agent = await Agent.findByIdAndDelete(agentId);
+    const agent = await Agent.findOneAndDelete({ _id: agentId, userId });
+
+    if (!agent) {
+      return res.status(404).json({ message: "Agent not found" });
+    }
 
     return res.status(200).json(agent);
   } catch (error) {

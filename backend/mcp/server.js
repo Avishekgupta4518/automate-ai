@@ -14,6 +14,8 @@ import { TavilySearch } from "@langchain/tavily";
 import { decrypt } from "../config/encrypt-decrypt.js";
 import crypto from "node:crypto";
 import { formatEmail } from "../utils/emailBody.js";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { HumanMessage } from "@langchain/core/messages";
 
 const _fileName = fileURLToPath(import.meta.url);
 const dirName = path.dirname(_fileName);
@@ -50,14 +52,12 @@ const encodeMimeHeader = (value) => {
 
   return chunks
     .map(
-      (part) =>
-        `=?UTF-8?B?${Buffer.from(part, "utf8").toString("base64")}?=`,
+      (part) => `=?UTF-8?B?${Buffer.from(part, "utf8").toString("base64")}?=`,
     )
     .join("\r\n ");
 };
 
-const wrapBase64 = (value) =>
-  value.match(/.{1,76}/g)?.join("\r\n") || "";
+const wrapBase64 = (value) => value.match(/.{1,76}/g)?.join("\r\n") || "";
 
 const verifyAuthToken = (token) => {
   const payload = jwt.verify(token, process.env.MCP_AUTH_SECRET, {
@@ -373,7 +373,7 @@ server.registerTool(
 );
 
 server.registerTool(
-  "list_email",
+  "list_emails",
   {
     description:
       "List or search emails from the authenticated user's Gmail account using Gmail search queries.",
@@ -713,7 +713,8 @@ Requirements:
           params: {
             fields: "status_code",
             access_token,
-          },timeout:10000
+          },
+          timeout: 10000,
         });
 
         const status = statusResponse.data?.status_code;
@@ -779,6 +780,110 @@ Requirements:
           },
         ],
         isError: true,
+      };
+    }
+  },
+);
+
+server.registerTool(
+  "analyze_image",
+  {
+    description: `
+Analyze an image using thios tool.
+
+Use this tool whenever the user uploads or provides an image
+and asks a question about it, or simply wants to know what
+the image contains.
+
+Examples:
+- What is in this image?
+- Describe this image.
+- Explain this screenshot.
+- Read the text in this image.
+- Explain this code screenshot.
+
+IMPORTANT:
+- Analyze the image and answer the user's question.
+- If the user only uploads an image without a question, describe the image and its important visible details.
+- Never suggest publishing the image to Instagram unless the user explicitly asks to publish or post it.
+- This tool only analyzes images. It never publishes them.
+- Never trigger Instagram publishing or any other external action from image analysis.
+- Do not assume the user's intention to publish, share, or upload an image.
+- Provide accurate, clear, and helpful image analysis based only on visible information.
+`,
+    inputSchema: z.object({
+      imageUrl: z
+        .string()
+        .url()
+        .refine((url) => url.startsWith("https://"), {
+          message: "Image URL must use HTTPS.",
+        }),
+
+      prompt: z
+        .string()
+        .trim()
+        .max(2200)
+        .default("Describe this image clearly and accurately."),
+    }),
+  },
+  async ({ imageUrl, prompt }) => {
+    try {
+      const imageResponse = await fetch(imageUrl);
+      if (!imageResponse.ok) {
+        throw new Error(
+          `Failed to fetch image. Status: ${imageResponse.status}`,
+        );
+      }
+
+      const arrayBuffer = await imageResponse.arrayBuffer();
+      const base64Image = Buffer.from(arrayBuffer).toString("base64");
+      const contentType =
+        imageResponse.headers.get("content-type") || "image/jpeg";
+
+      const imageAnalyzer = new ChatGoogleGenerativeAI({
+        model: "gemini-2.5-flash",
+        temperature: 0,
+        maxRetries: 2,
+        apiKey: process.env.GOOGLE_API_KEY,
+      });
+
+      const message = new HumanMessage({
+        content: [
+          {
+            type: "text",
+            text: `${prompt} `,
+          },
+          {
+            type: "image_url",
+            image_url: `data:${contentType};base64,${base64Image}`,
+          },
+        ],
+      });
+
+      const response = await imageAnalyzer.invoke([message]);
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              success: true,
+              result: response.content,
+            }),
+          },
+        ],
+      };
+    } catch (error) {
+      console.error("Image analysis error:", error);
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text:
+              error.message || "Failed to analyze the image. Please try again.",
+          },
+        ],
       };
     }
   },

@@ -16,7 +16,7 @@ import {
   RefreshCcw,
   Trash,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -47,7 +47,7 @@ function Agents() {
     );
   });
 
-  const fetchAgents = async () => {
+  const fetchAgents = useCallback(async () => {
     dispatch(setAgentsLoading(true));
 
     try {
@@ -60,11 +60,11 @@ function Agents() {
     } finally {
       dispatch(setAgentsLoading(false));
     }
-  };
+  }, [dispatch]);
 
   useEffect(() => {
     fetchAgents();
-  }, []);
+  }, [fetchAgents]);
 
   const handleDelete = async (id) => {
     if (!id || deletingId) return;
