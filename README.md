@@ -278,9 +278,6 @@ node --test utils/emailBody.test.js utils/rateLimitRetry.test.js
 - Configure production OAuth redirects and CORS origins to exact HTTPS URLs.
 - External actions are approval-gated in the application; do not bypass the approval flow.
 
-## Roadmap ideas
-
-Potential future work includes payment and credit accounting, agent templates, document-based knowledge bases, scheduled workflows, execution history and analytics, team collaboration, and additional MCP integrations.
 
 ## Author
 
