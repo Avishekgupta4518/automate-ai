@@ -1,194 +1,94 @@
-# AutoMate AI
+<h1 align="center">AutoMate AI</h1>
 
-<p >
-  <strong>Your AI-powered workspace for intelligent task automation.</strong>
+<p align="center">
+  Your AI-powered workspace for intelligent task automation.
 </p>
 
-<p >
-  Create specialized AI agents, connect your everyday apps, and turn
-  natural-language requests into useful workflows.
+<p align="center">
+  Create AI agents, connect your apps, and automate tasks using simple chat instructions.
 </p>
 
-------------------------------------------------------------------------
+---
 
 ## Overview
 
-**AutoMate AI** is a full-stack AI-powered automation assistant. It
-brings AI conversations, configurable agents, web search, image
-understanding, email, calendar, and Instagram publishing into one
-workspace.
+**AutoMate AI** is a full-stack AI assistant that brings chat, custom agents, web search, image analysis, Gmail, Google Calendar, and Instagram into one workspace.
 
-Users can chat with the default assistant or create specialized agents
-with their own instructions, knowledge-base text, and selected tools.
-LangGraph coordinates model and tool execution, while the Model Context
-Protocol (MCP) connects agents to external services.
+Agents use their instructions and selected tools to complete tasks. Sensitive actions can pause for user approval before execution.
 
-For sensitive external actions, the workflow can pause and present an
-approval card before execution.
+> Image analysis and Instagram publishing are separate. An image is never published just because it was uploaded or analyzed.
 
-> **Image analysis and publishing are separate capabilities.** Uploading
-> or analyzing an image does not, by itself, publish or share it.
+## Features
 
-## Highlights
+- **Google Sign-in** – Secure Firebase authentication.
+- **AI Agents** – Create agents with custom instructions and tools.
+- **AI Chat** – Context-aware conversations powered by LangGraph.
+- **Web Search** – Find current information using Tavily.
+- **Image Analysis** – Understand images using Gemini 2.5 Flash.
+- **Gmail** – Search, read, and send emails.
+- **Google Calendar** – View and create events.
+- **Instagram** – Connect an account and publish image posts.
+- **Action Approval** – Review selected actions before they run.
+- **Image Uploads** – Host images with Cloudinary.
 
--   **Google sign-in** --- Firebase Authentication with Firebase Admin
-    token verification.
--   **Custom AI agents** --- Create agents with custom instructions,
-    knowledge-base text, and selectable tools.
--   **Context-aware conversations** --- LangGraph workflows with
-    checkpoint state stored in MongoDB.
--   **Web search** --- Retrieve current online information through
-    Tavily.
--   **Image analysis** --- Inspect images and answer questions about
-    their visible content using Google Gemini 2.5 Flash.
--   **Gmail** --- Search and retrieve messages, and compose and send
-    emails through a connected Google account.
--   **Google Calendar** --- Retrieve events and create calendar events.
--   **Instagram** --- Connect an account and publish image posts through
-    Instagram Graph API.
--   **Human approval** --- Review supported external actions before they
-    are executed.
--   **Image uploads** --- Use Cloudinary to host images for supported
-    workflows.
--   **Pricing page** --- Present Starter, Pro, and Team credit plans.
+## Tech Stack
 
-## Technology
+| Area | Technologies |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS, Redux Toolkit |
+| Backend | Node.js, Express, MongoDB |
+| Authentication | Firebase Authentication, JWT |
+| AI | Groq, LangChain, LangGraph, Gemini |
+| Integrations | MCP, Tavily, Gmail, Google Calendar, Instagram |
+| Image Hosting | Cloudinary |
 
-  -----------------------------------------------------------------------
-  Layer                               Technologies
-  ----------------------------------- -----------------------------------
-  Frontend                            React, Vite, JavaScript, Tailwind
-                                      CSS, React Router, Redux Toolkit,
-                                      Axios
+## How It Works
 
-  Backend                             Node.js, Express, MongoDB, Mongoose
+1. Sign in and open the chat.
+2. Use the default assistant or create a custom agent.
+3. Give the agent instructions and choose its tools.
+4. Send a request in natural language.
+5. The agent responds or uses an enabled tool.
+6. Review and approve actions when requested.
 
-  Authentication                      Firebase Authentication, Firebase
-                                      Admin, JWT cookies
+LangGraph manages the conversation and tool flow. MongoDB stores conversation checkpoint data.
 
-  AI and orchestration                Groq, LangChain, LangGraph, Google
-                                      Gemini 2.5 Flash
+## Project Structure
 
-  Tool integration                    Model Context Protocol (MCP),
-                                      Tavily, Gmail API, Google Calendar
-                                      API, Instagram Graph API
-
-  Image hosting                       Cloudinary
-  -----------------------------------------------------------------------
-
-## Architecture
-
-The frontend sends authenticated requests to the Express API. The
-backend authenticates the user and loads the relevant agent and
-conversation state. LangGraph coordinates the Groq chat model with the
-tools enabled for that agent. The MCP adapter exposes registered MCP
-tools to the graph.
-
-``` text
-                         USER
-                           |
-                           v
-                  React + Vite frontend
-                           |
-                           v
-                      Express API
-                 Firebase identity / JWT
-                           |
-                           v
-                LangGraph agent workflow
-                 MongoDB checkpoint state
-                           |
-                           v
-                    Groq chat model
-                  Tools enabled per agent
-                           |
-                           v
-                       MCP server
-          +----------------+----------------+
-          |                |                |
-          v                v                v
-      Tavily search   Gemini image       Google APIs
-                       analysis          Gmail / Calendar
-                                             |
-          +----------------------------------+
-          |
-          v
-     Instagram Graph API
-
-     Cloudinary-hosted image URLs support image workflows.
-```
-
-### Agent execution flow
-
-1.  The user sends a message from the chat interface.
-2.  The backend authenticates the request and, for agent chats, loads an
-    agent owned by that user.
-3.  LangGraph receives the agent instructions and conversation context.
-4.  The model responds directly or calls a tool enabled for that agent.
-5.  LangGraph executes the selected tool and returns its result to the
-    model.
-6.  Actions requiring approval pause and wait for the user's
-    approve/reject response.
-7.  The workflow resumes as appropriate, and the result is returned to
-    the frontend.
-8.  Conversation checkpoint state is stored in MongoDB.
-
-## Repository layout
-
-``` text
-.
+```text
+AutoMate-AI/
 ├── backend/
-│   ├── config/          # MongoDB, Firebase Admin, OAuth, encryption setup
-│   ├── controllers/     # Authentication, agents, chat, integrations
-│   ├── middleware/      # Authentication middleware
-│   ├── mcp/             # MCP server and LangChain MCP adapter
-│   ├── models/          # Mongoose models
-│   ├── routes/          # Express API routes
-│   └── utils/           # Agent graph, email formatting, retry logic, tests
-│
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── mcp/
+│   ├── models/
+│   ├── routes/
+│   └── utils/
 ├── frontend/
 │   └── src/
-│       ├── components/  # Shared and UI components
-│       ├── features/    # API calls
-│       ├── pages/       # Login, chat, agents, integrations, pricing
-│       └── redux/       # Application state
-│
+│       ├── components/
+│       ├── features/
+│       ├── pages/
+│       └── redux/
 └── README.md
 ```
 
-## Requirements
+## Getting Started
 
--   Node.js **20.19+** (or a compatible newer LTS release)
--   npm
--   MongoDB connection string (local or hosted)
--   Firebase project for Google sign-in
--   Groq API key for chat and agent responses
+### Requirements
 
-Provider credentials are only required for the corresponding features:
+- Node.js 20.19 or newer
+- npm
+- MongoDB
+- Firebase project
+- Groq API key
 
-  -----------------------------------------------------------------------
-  Feature                             Required configuration
-  ----------------------------------- -----------------------------------
-  Gmail and Google Calendar           Google OAuth credentials and
-                                      enabled APIs
-
-  Web search                          Tavily API key
-
-  Image analysis                      Google AI API key
-
-  Instagram publishing                Meta/Instagram app credentials
-
-  Image uploads                       Cloudinary account and upload
-                                      preset
-  -----------------------------------------------------------------------
-
-## Getting started
+Other services need their own credentials: Google OAuth for Gmail and Calendar, Tavily for web search, Google AI for image analysis, Meta credentials for Instagram, and Cloudinary for image uploads.
 
 ### 1. Install dependencies
 
-From the repository root, install dependencies in both applications:
-
-``` powershell
+```powershell
 cd backend
 npm install
 
@@ -200,273 +100,149 @@ npm install
 
 Create `backend/.env`:
 
-``` dotenv
-# Server and database
+```env
 port=5000
 FRONTEND_URL=http://localhost:5173
 MONGODB_URI=mongodb://127.0.0.1:27017/automate-ai
 
-# Authentication and encrypted integration tokens
-JWT_SECRET=replace-with-a-long-random-secret
-MCP_AUTH_SECRET=replace-with-another-long-random-secret
-ENCRYPTION_KEY=replace-with-64-hexadecimal-characters
+JWT_SECRET=your-jwt-secret
+MCP_AUTH_SECRET=your-mcp-secret
+ENCRYPTION_KEY=your-64-character-hex-key
 
-# AI and search providers
 GROQ_API_KEY=your-groq-api-key
 TAVILY_API_KEY=your-tavily-api-key
 GOOGLE_API_KEY=your-google-ai-api-key
 
-# Google OAuth (Gmail and Calendar)
-GOOGLE_CLIENT_ID=your-google-oauth-client-id
-GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_REDIRECT_URI=http://localhost:5000/api/integrations/google/callback
 
-# Instagram / Meta (optional)
+# Optional: Instagram
 INSTAGRAM_APP_ID=your-meta-app-id
 INSTAGRAM_APP_SECRET=your-meta-app-secret
-INSTAGRAM_CONFIG_ID=your-instagram-login-config-id
+INSTAGRAM_CONFIG_ID=your-instagram-config-id
 INSTAGRAM_REDIRECT_URI=http://localhost:5000/api/integrations/instagram/callback
 INSTAGRAM_GRAPH_VERSION=v23.0
 ```
 
-Generate a 32-byte encryption key encoded as 64 hexadecimal characters:
+Generate a secure encryption key:
 
-``` powershell
+```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-The backend also expects Firebase Admin credentials at
-`backend/serviceAccountKey.json`. Download a service-account JSON file
-from Firebase Console and place it at that path. Keep this file private;
-it is ignored by Git and must not be committed.
+Add your Firebase Admin service account file at:
+
+`backend/serviceAccountKey.json`
 
 ### 3. Configure the frontend
 
 Create `frontend/.env.local`:
 
-``` dotenv
-# Backend API
+```env
 VITE_SERVER_URL=http://localhost:5000
-
-# Firebase Web API key
 VITE_FIREBASE_API_KEY=your-firebase-web-api-key
 
-# Optional: image upload support
-VITE_CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
-VITE_CLOUDINARY_UPLOAD_PRESET=your-unsigned-upload-preset
+# Optional: Cloudinary
+VITE_CLOUDINARY_CLOUD_NAME=your-cloud-name
+VITE_CLOUDINARY_UPLOAD_PRESET=your-upload-preset
 ```
 
-The remaining Firebase web configuration is currently defined in
-`frontend/src/firebase.js`. Configure the Firebase project with the
-correct authorized domains.
+Configure the remaining Firebase web settings in `frontend/src/firebase.js`.
 
-Set Google OAuth redirect URIs and Instagram callback URLs to match the
-backend URLs above. For production, use HTTPS and production
-callback/origin URLs.
+### 4. Run the project
 
-### 4. Start the backend
+Start the backend:
 
-In a terminal:
-
-``` powershell
+```powershell
 cd backend
 npm start
 ```
 
-The backend defaults to `http://localhost:5000`.
+Start the frontend in a second terminal:
 
-### 5. Start the frontend
-
-In a second terminal:
-
-``` powershell
+```powershell
 cd frontend
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal (normally
-`http://localhost:5173`).
+Open the local URL shown by Vite (usually `http://localhost:5173`).
 
-## Using AutoMate AI
+## Available Agent Tools
 
-1.  Sign in with Google.
-2.  Open the chat page to use the default assistant, or create an agent
-    from the Agents page.
-3.  Configure the agent's instructions, knowledge-base text, and
-    available tools.
-4.  Connect Google or Instagram from Integrations before using tools
-    that depend on those services.
-5.  Send a natural-language request in chat.
-6.  Review and approve an action when an approval card is presented.
+| Tool | What it does |
+|---|---|
+| `web_search` | Search the web |
+| `analyze_image` | Analyze an image |
+| `send_email` | Send an email |
+| `list_emails` | Search Gmail |
+| `read_email` | Read an email |
+| `create_calendar_event` | Create a calendar event |
+| `list_calendar_events` | View calendar events |
+| `publish_instagram_post` | Publish an Instagram image post |
 
-Email and calendar actions require a connected Google account. Instagram
-publishing requires a connected account and a publicly accessible image
-URL. Image uploads require Cloudinary configuration.
+An agent can use only tools enabled for it and available on the backend. Email sending, event creation, and Instagram publishing include approval steps.
 
-## Agent tools
+## Main API Routes
 
-Tools are exposed to an agent only when they are enabled for that agent
-and available from the backend MCP server.
+| Method | Route | Purpose |
+|---|---|---|
+| POST | `/api/auth/login` | Sign in |
+| GET | `/api/auth/me` | Get current user |
+| GET | `/api/auth/logout` | Sign out |
+| POST | `/api/chat` | Chat with default assistant |
+| POST | `/api/chat/agent` | Chat with an agent |
+| POST | `/api/chat/agent/resume` | Approve or reject an action |
+| POST | `/api/agent` | Create an agent |
+| GET | `/api/agent/all` | List agents |
+| GET | `/api/integrations/all` | List integrations |
 
-  -----------------------------------------------------------------------
-  Tool ID                             Capability
-  ----------------------------------- -----------------------------------
-  `web_search`                        Search current online information
-                                      using Tavily
+Google and Instagram connect, callback, and disconnect routes are also available under `/api/integrations/`.
 
-  `analyze_image`                     Inspect an image and answer
-                                      questions about its visible content
+## Pricing
 
-  `send_email`                        Compose and send email through
-                                      connected Gmail
+| Plan | Displayed Price | Credits |
+|---|---:|---:|
+| Starter | Free | 100 |
+| Pro | ₹299 one-time | 500 |
+| Team | ₹799 one-time | 2,000 |
 
-  `create_calendar_event`             Create an event in connected Google
-                                      Calendar
+**Note:** These plans are currently displayed in the frontend. Payment processing and automatic credit deduction are not implemented.
 
-  `list_emails`                       Search and retrieve Gmail messages
+## Useful Commands
 
-  `read_email`                        Retrieve the content of a Gmail
-                                      message
+**Frontend**
 
-  `list_calendar_events`              Retrieve calendar events
-
-  `publish_instagram_post`            Publish an image post through the
-                                      connected Instagram account
-  -----------------------------------------------------------------------
-
-The model is restricted to tools supplied through `bindTools()`. If a
-requested capability is not available to the agent, it should explain
-that it cannot perform the action rather than claiming to have done so.
-
-Email sending, calendar event creation, and Instagram publishing use
-approval steps. The model should only report that an action succeeded
-after the relevant tool confirms success.
-
-## API routes
-
-Protected routes require the authentication cookie created after login.
-
-  ------------------------------------------------------------------------------------------
-  Method                  Route                                      Purpose
-  ----------------------- ------------------------------------------ -----------------------
-  `POST`                  `/api/auth/login`                          Verify a Firebase ID
-                                                                     token and create a
-                                                                     login session
-
-  `GET`                   `/api/auth/me`                             Return the current
-                                                                     authenticated user
-
-  `GET`                   `/api/auth/logout`                         Clear the login cookie
-
-  `POST`                  `/api/chat`                                Send a message to the
-                                                                     default assistant
-
-  `POST`                  `/api/chat/agent`                          Send a message to an
-                                                                     agent
-
-  `POST`                  `/api/chat/agent/resume`                   Approve or reject a
-                                                                     pending action
-
-  `POST`                  `/api/agent`                               Create an agent
-
-  `GET`                   `/api/agent/all`                           List the current user's
-                                                                     agents
-
-  `GET`                   `/api/agent/:id`                           Get one of the current
-                                                                     user's agents
-
-  `DELETE`                `/api/agent/:id`                           Delete one of the
-                                                                     current user's agents
-
-  `GET`                   `/api/integrations/all`                    List connected
-                                                                     integrations
-
-  `GET`                   `/api/integrations/google/connect`         Start Google OAuth
-
-  `GET`                   `/api/integrations/google/callback`        Handle Google OAuth
-                                                                     callback
-
-  `DELETE`                `/api/integrations/google/disconnect`      Disconnect Google
-
-  `GET`                   `/api/integrations/instagram/connect`      Start Instagram OAuth
-
-  `GET`                   `/api/integrations/instagram/callback`     Handle Instagram OAuth
-                                                                     callback
-
-  `DELETE`                `/api/integrations/instagram/disconnect`   Disconnect Instagram
-  ------------------------------------------------------------------------------------------
-
-Agent chat and approval request bodies are implemented in
-`backend/controllers/chat.controller.js`. Agent and integration request
-handling is implemented in their respective controllers.
-
-## Pricing display
-
-The pricing page currently displays the following plans:
-
-  Plan        Displayed price   Credits
-  --------- ----------------- ---------
-  Starter                Free       100
-  Pro         ₹299 (one-time)       500
-  Team        ₹799 (one-time)     2,000
-
-**Current implementation note:** These are frontend display values.
-Payment processing and automatic credit management are not currently
-implemented by the API.
-
-## Scripts and tests
-
-### Frontend
-
-``` powershell
+```powershell
 npm run dev
 npm run build
 npm run lint
 npm run preview
 ```
 
-### Backend
+**Backend**
 
-``` powershell
+```powershell
 npm start
 node --test utils/emailBody.test.js utils/rateLimitRetry.test.js
 ```
 
-Run commands from the relevant `frontend` or `backend` directory.
+Run each command from its respective `frontend` or `backend` directory.
 
-## Security
+## Security Notes
 
--   Never commit `.env` files, Firebase service-account JSON files,
-    OAuth secrets, API keys, or encryption keys.
--   Use strong, distinct values for `JWT_SECRET`, `MCP_AUTH_SECRET`, and
-    `ENCRYPTION_KEY`.
--   Keep Firebase Admin credentials on the backend. Never expose server
-    secrets through frontend `VITE_` variables.
--   Configure production OAuth redirect URIs and CORS origins to exact
-    HTTPS URLs.
--   Keep provider tokens encrypted and restrict access to authenticated
-    users.
--   Preserve the approval flow for external actions; do not bypass it.
--   Do not report an external action as completed unless the relevant
-    tool confirms success.
-
-## Current implementation notes
-
--   The pricing page presents plans, but payment processing and
-    automatic credit deduction are not implemented by the API.
--   Provider integrations require their own credentials and user
-    authorization.
--   Image analysis does not publish images. Instagram publishing is a
-    separate, explicit action.
--   Tool availability depends on both the agent's selected tools and the
-    tools exposed by the backend MCP server.
+- Never commit `.env`, API keys, OAuth secrets, or Firebase service-account files.
+- Use strong, unique secrets.
+- Keep private credentials on the backend.
+- Use HTTPS callback URLs in production.
+- Keep provider tokens encrypted.
+- Do not bypass approval steps for external actions.
 
 ## Author
 
-**Avishek Kumar Gupta**\
+**Avishek Kumar Gupta**  
 Computer Engineering Student · Full-Stack Developer · AI Enthusiast
 
 ## License
 
-No `LICENSE` file is currently included in this repository. Add an
-appropriate license before redistributing the project.
+No license file is currently included.
