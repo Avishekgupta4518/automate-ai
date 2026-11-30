@@ -166,7 +166,7 @@ const Pricing = () => {
 
                       <div className="flex items-baseline gap-1 pt-3">
                         {plan.price !== "Free" && (
-                          <span className="text-lg text-zinc-400">₹</span>
+                          <span className="text-lg text-zinc-400"> रु</span>
                         )}
 
                         <span className="text-4xl font-semibold tracking-tight text-white">
