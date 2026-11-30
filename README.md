@@ -1,21 +1,13 @@
 # AutoMate AI
 
-```{=html}
 <p align="center">
-```
-`<strong>`{=html}Your AI-powered workspace for intelligent task
-automation.`</strong>`{=html}
-```{=html}
+  <strong>Your AI-powered workspace for intelligent task automation.</strong>
 </p>
-```
-```{=html}
+
 <p align="center">
-```
-Create specialized AI agents, connect your everyday apps, and turn
-natural-language requests into useful workflows.
-```{=html}
+  Create specialized AI agents, connect your everyday apps, and turn
+  natural-language requests into useful workflows.
 </p>
-```
 
 ------------------------------------------------------------------------
 
