@@ -200,13 +200,13 @@ const Integration = () => {
           <Separator />
 
           {error && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/[0.08] p-4">
+            <div className="rounded-xl border border-red-500/20 bg-red-500/8 p-4">
               <p className="text-sm text-red-300">{error}</p>
             </div>
           )}
 
           {success && (
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.08] p-4">
+            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/8 p-4">
               <p className="text-sm text-emerald-300">{success}</p>
             </div>
           )}
@@ -222,7 +222,7 @@ const Integration = () => {
               return (
                 <Card
                   key={item?.id}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] text-white shadow-[0_20px_60px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/[0.06]"
+                  className="rounded-2xl border border-white/10 bg-white/4 text-white shadow-[0_20px_60px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl transition hover:border-white/25 hover:bg-white/6"
                 >
                   <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-start gap-4">
@@ -269,7 +269,7 @@ const Integration = () => {
                           variant="outline"
                           disabled={isDisconnecting}
                           onClick={() => handleDisconnect(item.id)}
-                          className="flex rounded-xl border-red-400/20 bg-red-400/[0.06] text-red-300 hover:bg-red-400/10 hover:text-red-200"
+                          className="flex rounded-xl border-red-400/20 bg-red-400/6 text-red-300 hover:bg-red-400/10 hover:text-red-200"
                         >
                           <Unplug className="mr-2 h-4 w-4" />
                           {isDisconnecting ? "Disconnecting..." : "Disconnect"}

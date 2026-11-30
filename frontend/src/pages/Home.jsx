@@ -349,7 +349,7 @@ function Home() {
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
               Subject
             </p>
-            <h4 className="break-words text-base font-semibold leading-6">
+            <h4 className="wrap-break-word text-base font-semibold leading-6">
               {pendingApproval.email?.subject || "No subject"}
             </h4>
           </div>
@@ -372,7 +372,7 @@ function Home() {
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
               Message
             </p>
-            <p className="min-h-16 whitespace-pre-wrap break-words text-sm leading-6 text-zinc-700">
+            <p className="min-h-16 whitespace-pre-wrap wrap-break-word text-sm leading-6 text-zinc-700">
               {pendingApproval.email?.body || "No message"}
             </p>
           </div>
@@ -382,7 +382,7 @@ function Home() {
 
     if (pendingApproval.type === "calender") {
       return (
-        <div className="space-y-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5">
+        <div className="space-y-3 rounded-xl border border-white/6 bg-black/20 p-3.5">
           <div>
             <p className="mb-1 text-xs text-zinc-500">Event</p>
             <p className="text-sm text-white">

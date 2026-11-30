@@ -48,7 +48,7 @@ const markdownComponents = {
     <strong className="font-semibold text-white">{children}</strong>
   ),
   code: ({ children }) => (
-    <code className="rounded-md border border-white/10 bg-white/[0.08] px-1.5 py-0.5 font-mono text-[0.9em] text-violet-200">
+    <code className="rounded-md border border-white/10 bg-white/8 px-1.5 py-0.5 font-mono text-[0.9em] text-violet-200">
       {children}
     </code>
   ),
@@ -94,7 +94,7 @@ const toMarkdown = (content) => {
 
 export default function AssistantMessage({ content }) {
   return (
-    <div className="min-w-0 break-words [overflow-wrap:anywhere]">
+    <div className="min-w-0 wrap-break-word ">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={markdownComponents}
