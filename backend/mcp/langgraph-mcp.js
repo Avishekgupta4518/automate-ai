@@ -11,6 +11,9 @@ const adapter = new MCPAdapter({
       transport: "stdio",
       command: process.execPath,
       args: [serverPath],
+      env:{
+        ...process.env
+      }
     },
   },
 });
