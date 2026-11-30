@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_SERVER_URL || "http://localhost:8000",
+  baseURL: "https://automate-ai-8gn6.onrender.com",
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",
