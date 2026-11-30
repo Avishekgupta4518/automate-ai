@@ -8,9 +8,10 @@ import authRouter from "./routes/auth.route.js";
 import agentRouter from "./routes/agent.route.js";
 import chatRouter from "./routes/chat.route.js";
 import integrationRouter from "./routes/integration.route.js";
+
 const app = express();
 
-const port = process.env.port || 5000;
+const port = process.env.PORT || 5000;
 
 app.use(express.json());
 app.use(
@@ -26,7 +27,8 @@ app.use("/api/auth", authRouter);
 app.use("/api/agent", agentRouter);
 app.use("/api/chat", chatRouter);
 app.use("/api/integrations", integrationRouter);
-app.listen(port, () => {
+
+app.listen(port, "0.0.0.0", () => {
   connectDb();
   console.log(`server is running at ${port}`);
 });
